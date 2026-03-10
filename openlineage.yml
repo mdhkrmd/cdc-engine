@@ -1,0 +1,4 @@
+transport:
+  type: http
+  url: http://76.13.198.32:5000
+  endpoint: /api/v1/lineage
