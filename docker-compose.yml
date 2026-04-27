@@ -1,31 +1,40 @@
 services:
   kafka:
-    image: apache/kafka:3.7.1
+    image: apache/kafka:3.9.0
+    container_name: kafka
+    hostname: kafka
     ports:
-      - 19092:19092
+      - "19092:19092"
     environment:
-      - KAFKA_NODE_ID=1
-      - KAFKA_PROCESS_ROLES=broker,controller
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:19093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
 
-        # LISTEN
-      - KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:19092,CONTROLLER://0.0.0.0:19093
+      # LISTENERS
+      KAFKA_LISTENERS: INTERNAL://:9093,EXTERNAL://:19092,CONTROLLER://:19093
 
-        # ADVERTISE (INI YANG PENTING)
-      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9093,PLAINTEXT_HOST://kafka:19092
+      # 🔥 WAJIB: advertised harus explicit & clean
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9093,EXTERNAL://76.13.192.106:19092
 
-      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
-      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
-      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:19093
+      # PROTOCOL
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
 
-      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
-      - KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1
-      - KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1
-      - KAFKA_COMPRESSION_TYPE=zstd
-      - KAFKA_AUTO_CREATE_TOPICS_ENABLE=true
-      - KAFKA_NUM_PARTITIONS=10
-      - CLUSTER_ID=test
+      # INTER BROKER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+
+      # SINGLE NODE
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+
+      # OPTIONAL (biar gak aneh-aneh)
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+
+      CLUSTER_ID: test
+
     networks:
-      - knet
+      - knet_main
 
   kconnect:
     build:
@@ -46,64 +55,11 @@ services:
       STATUS_STORAGE_REPLICATION_FACTOR: -1
       KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
       VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      PLUGIN_PATH: /kafka/connect
     volumes:
       - ./openlineage.yml:/kafka/openlineage.yml:ro
     networks:
-      - knet
-
-  marquez-db:
-    image: postgres:14
-    container_name: marquez-db
-    ports:
-      - "15432:5432"
-    environment:
-      POSTGRES_DB: marquez
-      POSTGRES_USER: marquez
-      POSTGRES_PASSWORD: marquez
-    volumes:
-      - marquez_db_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U marquez -d marquez"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    networks:
-      - knet
-
-  marquez-api:
-    image: marquezproject/marquez:0.51.1
-    container_name: marquez-api
-    environment:
-      MARQUEZ_PORT: 5000
-      MARQUEZ_ADMIN_PORT: 5001
-      POSTGRES_HOST: marquez-db
-      POSTGRES_PORT: 5432
-      SEARCH_ENABLED: "false"
-    ports:
-      - "5000:5000"
-      - "5001:5001"
-    volumes:
-      - marquez_data:/opt/marquez
-    depends_on:
-      marquez-db:
-        condition: service_healthy
-    networks:
-      - knet
-
-  marquez-web:
-    image: marquezproject/marquez-web:0.51.1
-    container_name: marquez-web
-    environment:
-      MARQUEZ_HOST: marquez-api
-      MARQUEZ_PORT: 5000
-      WEB_PORT: 3000
-      REACT_APP_ADVANCED_SEARCH: "false"
-    ports:
-      - "3000:3000"
-    depends_on:
-      - marquez-api
-    networks:
-      - knet
+      - knet_main
 
   schema-registry:
     image: confluentinc/cp-schema-registry:8.0.0
@@ -114,9 +70,9 @@ services:
       - kafka
     environment:
       SCHEMA_REGISTRY_HOST_NAME: schema-registry
-      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: "kafka:19092"
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: "kafka:9093"
     networks:
-      - knet
+      - knet_main
   
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
@@ -127,17 +83,15 @@ services:
       - "8080:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: "test"
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka:19092"
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka:9093"
       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: "http://schema-registry:8081"
     networks:
-      - knet
+      - knet_main
 
 networks:
-  knet:
+  knet_main:
     driver: bridge
 
 volumes:
   mssql_data:
   postgres_data:
-  marquez_data:
-  marquez_db_data:
