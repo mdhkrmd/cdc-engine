@@ -19,17 +19,8 @@ Dokumen ini menjelaskan cara menjalankan stack Kafka, Kafka Connect, Schema Regi
    cd /home/andhika/Python/Data\ Engineering/cdc-engine-lineage
    ```
 
-2. Pastikan file `openlineage.yml` ada di root project.
 
-   Service `kconnect` melakukan bind mount file berikut:
-
-   ```text
-   ./openlineage.yml:/kafka/openlineage.yml:ro
-   ```
-
-   Jika file ini belum ada, `docker compose up` berpotensi gagal atau container `kconnect` tidak berjalan sesuai harapan.
-
-3. Periksa nilai `KAFKA_ADVERTISED_LISTENERS` di [docker-compose.yml](/home/andhika/Python/Data%20Engineering/cdc-engine-lineage/docker-compose.yml).
+2. Periksa nilai `KAFKA_ADVERTISED_LISTENERS` di [docker-compose.yml](/home/andhika/Python/Data%20Engineering/cdc-engine-lineage/docker-compose.yml).
 
    Saat ini nilainya masih hardcoded ke:
 
@@ -95,4 +86,3 @@ docker compose down -v
 
 - Jika build `kconnect` gagal, cek koneksi internet karena image ini mengunduh plugin dan JDBC driver saat build.
 - Jika ada error port conflict, ubah mapping port di [docker-compose.yml](/home/andhika/Python/Data%20Engineering/cdc-engine-lineage/docker-compose.yml).
-- Jika `kconnect` gagal start, cek keberadaan dan isi `openlineage.yml`.
