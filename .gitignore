@@ -1,0 +1,9 @@
+# Generated Kafka dev certs/secrets
+secrets/
+*.jks
+*.p12
+*.key
+*.crt
+*.csr
+*.srl
+*.credentials

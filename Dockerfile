@@ -12,6 +12,16 @@ ARG CONFLUENT_JDBC_CONNECTOR_VERSION
 RUN confluent-hub install --no-prompt clickhouse/clickhouse-kafka-connect:v${CLICKHOUSE_KAFKA_CONNECT_VERSION}
 RUN confluent-hub install --no-prompt confluentinc/kafka-connect-jdbc:${CONFLUENT_JDBC_CONNECTOR_VERSION}
 
+FROM gradle:8.11-jdk17 AS json_debezium_flatten_build
+
+WORKDIR /plugin
+
+COPY connect-transforms/json-debezium-flatten/settings.gradle .
+COPY connect-transforms/json-debezium-flatten/build.gradle .
+COPY connect-transforms/json-debezium-flatten/src ./src
+
+RUN gradle --no-daemon shadowJar
+
 FROM quay.io/debezium/connect:${DEBEZIUM_VERSION}
 ARG JDBC_SINK_VERSION
 ARG CLICKHOUSE_JDBC_VERSION
@@ -46,5 +56,10 @@ COPY --from=cp --chown=kafka:kafka /usr/share/confluent-hub-components/confluent
 RUN cd /kafka/connect/confluentinc-kafka-connect-jdbc && \
     curl -fsSL -o clickhouse-jdbc-${CLICKHOUSE_JDBC_VERSION}-all.jar \
     https://repo1.maven.org/maven2/com/clickhouse/clickhouse-jdbc/${CLICKHOUSE_JDBC_VERSION}/clickhouse-jdbc-${CLICKHOUSE_JDBC_VERSION}-all.jar
+
+# Custom SMT used by MirrorSourceConnector when Sink Kafka output format is Flat JSON.
+COPY --from=json_debezium_flatten_build --chown=kafka:kafka \
+    /plugin/build/libs/json-debezium-flatten-smt-all.jar \
+    /kafka/connect/json-debezium-flatten/
 
 USER kafka
