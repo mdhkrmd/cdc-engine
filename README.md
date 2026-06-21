@@ -22,16 +22,16 @@ Dokumen ini menjelaskan cara menjalankan stack Kafka, Kafka Connect, Schema Regi
 
 2. Periksa nilai `KAFKA_ADVERTISED_LISTENERS` di [docker-compose.yml](/home/andhika/Python/Data%20Engineering/cdc-engine-lineage/docker-compose.yml).
 
-   Saat ini nilainya masih hardcoded ke:
+   Default dev memakai `EXTERNAL://localhost:19092`. Jika diakses dari server lain, gunakan IP publik atau DNS yang memang mengarah ke host Docker.
 
-   ```text
-   EXTERNAL://76.13.192.106:19092
+3. Untuk simulasi SSL/SASL_SSL, generate secret dev dari repo dashboard:
+
+   ```bash
+   cd /home/andhika/Python/Data\ Engineering/unem-cdc-dashboard
+   ./scripts/generate-dev-kafka-certs.sh
    ```
 
-   Ganti ke IP atau hostname host Docker yang benar.
-
-   - Jika akses hanya dari mesin lokal, biasanya cukup gunakan `localhost:19092`.
-   - Jika diakses dari server lain, gunakan IP publik atau DNS yang memang mengarah ke host tersebut.
+   Script ini membuat JKS dan file ConfigProvider `source.properties`/`target.properties` di folder `secrets`. Container Connect me-mount folder ini ke `/kafka/secrets`, jadi path UI harus memakai path container seperti `/kafka/secrets/source.truststore.jks`.
 
 ### Menjalankan container
 
@@ -67,6 +67,19 @@ Endpoint yang tersedia setelah container aktif:
 - Schema Registry: `http://localhost:8081`
 - Kafka Connect REST API: `http://localhost:8083`
 - Kafka external listener: `localhost:19092`
+- Kafka internal listener: `kafka:9093`
+- Kafka SASL_PLAINTEXT listener: `kafka:9094`
+- Kafka SSL listener: `kafka:9095`
+- Kafka SASL_SSL listener: `kafka:9096`
+
+Kafka Connect dev stack sudah mengaktifkan FileConfigProvider. Reference yang bisa dipakai di connector config:
+
+```text
+${file:/kafka/secrets/source.properties:sasl.jaas.config}
+${file:/kafka/secrets/source.properties:truststore.password}
+${file:/kafka/secrets/target.properties:sasl.jaas.config}
+${file:/kafka/secrets/target.properties:truststore.password}
+```
 
 ### Menghentikan service
 
