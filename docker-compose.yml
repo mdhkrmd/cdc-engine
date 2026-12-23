@@ -3,7 +3,6 @@ services:
     image: docker.io/apache/kafka:3.9.0
     container_name: kafka
     hostname: kafka
-    userns_mode: keep-id
     ports:
       - "19092:19092"
     environment:
@@ -35,7 +34,6 @@ services:
       dockerfile: Dockerfile
     container_name: kconnect
     hostname: kconnect
-    userns_mode: keep-id:uid=1001,gid=1001
     depends_on:
       - kafka
     ports:
