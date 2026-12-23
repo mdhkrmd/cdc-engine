@@ -4,12 +4,12 @@ Stack runtime CDC berbasis **Podman Compose** (kompatibel SELinux) yang menjalan
 - **Kafka 3.9.0 (KRaft)** — default `PLAINTEXT` (`kafka:9093` internal, `<host>:19092` external)
 - **Kafka Connect (Debezium 3.4.1)** — port `8083`, dilengkapi JDBC Sink, SQL Server JDBC, PostgreSQL JDBC, ClickHouse Sink/JDBC, `FileConfigProvider`, dan custom SMT `JsonDebeziumFlatten`
 - **Schema Registry 8.0.0** — port `8081`
-- **Kafka UI** — port `8080`
+- **Kafka UI** — port `8082` (container `8080`, bisa diubah via `KAFKA_UI_PORT`)
 
 ## Prasyarat
 
 - Linux dengan Podman & `podman compose` (SELinux aktif tetap didukung via flag `:z` dan `userns_mode: keep-id`).
-- Port `8080`, `8081`, `8083`, dan `19092` tersedia.
+- Port `8081`, `8082`, `8083`, dan `19092` tersedia.
 - Koneksi internet saat build image `kconnect` (mengunduh plugin Confluent Hub, JDBC driver, dan Gradle build SMT).
 
 ## Persiapan & Menjalankan (Mode PLAINTEXT)
@@ -40,7 +40,7 @@ curl -s "http://localhost:8083/connector-plugins?connectorsOnly=false" | grep Js
 ```
 
 Endpoint:
-- Kafka UI: `http://<SERVER_IP>:8080`
+- Kafka UI: `http://<SERVER_IP>:8082`
 - Schema Registry: `http://<SERVER_IP>:8081`
 - Kafka Connect REST API: `http://<SERVER_IP>:8083`
 - Kafka internal listener: `kafka:9093`
