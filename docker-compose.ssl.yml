@@ -1,0 +1,28 @@
+# Optional override to enable SASL_PLAINTEXT (9094), SSL (9095), and SASL_SSL (9096) listeners.
+# Prerequisites: generate certs/properties into ./secrets first using:
+#   ../unem-cdc-dashboard/scripts/generate-dev-kafka-certs.sh
+# Run with:
+#   podman compose -f docker-compose.yml -f docker-compose.ssl.yml up -d --build
+services:
+  kafka:
+    environment:
+      KAFKA_LISTENERS: INTERNAL://:9093,SASL://:9094,SSL://:9095,SASLSSL://:9096,EXTERNAL://:19092,CONTROLLER://:19093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9093,SASL://kafka:9094,SSL://kafka:9095,SASLSSL://kafka:9096,EXTERNAL://${KAFKA_ADVERTISED_HOST:-localhost}:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,SASL:SASL_PLAINTEXT,SSL:SSL,SASLSSL:SASL_SSL,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_LISTENER_NAME_SASL_PLAIN_SASL_JAAS_CONFIG: ${KAFKA_SASL_JAAS_CONFIG:?Set KAFKA_SASL_JAAS_CONFIG in .env}
+      KAFKA_LISTENER_NAME_SASLSSL_PLAIN_SASL_JAAS_CONFIG: ${KAFKA_SASL_JAAS_CONFIG:?Set KAFKA_SASL_JAAS_CONFIG in .env}
+      KAFKA_SSL_KEYSTORE_FILENAME: source.keystore.jks
+      KAFKA_SSL_KEYSTORE_CREDENTIALS: source.keystore.credentials
+      KAFKA_SSL_KEY_CREDENTIALS: source.key.credentials
+      KAFKA_SSL_TRUSTSTORE_FILENAME: source.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_CREDENTIALS: source.truststore.credentials
+      KAFKA_SSL_CLIENT_AUTH: none
+    volumes:
+      - ./secrets:/etc/kafka/secrets:ro,z
+
+  kconnect:
+    volumes:
+      - ./openlineage.yml:/kafka/openlineage.yml:ro,z
+      - ./secrets:/kafka/secrets:ro,z
+      - ../unem-cdc-dashboard/uploads/connect-secrets:/kafka/secrets/uploads:ro,z

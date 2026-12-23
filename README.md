@@ -1,103 +1,75 @@
-# CDC Engine Lineage
+# CDC Engine (`cdc-engine`)
 
-## Panduan `docker compose up`
+Stack runtime CDC berbasis **Podman Compose** (kompatibel SELinux) yang menjalankan:
+- **Kafka 3.9.0 (KRaft)** — default `PLAINTEXT` (`kafka:9093` internal, `<host>:19092` external)
+- **Kafka Connect (Debezium 3.4.1)** — port `8083`, dilengkapi JDBC Sink, SQL Server JDBC, PostgreSQL JDBC, ClickHouse Sink/JDBC, `FileConfigProvider`, dan custom SMT `JsonDebeziumFlatten`
+- **Schema Registry 8.0.0** — port `8081`
+- **Kafka UI** — port `8080`
 
-Dokumen ini menjelaskan cara menjalankan stack Kafka, Kafka Connect, Schema Registry, dan Kafka UI menggunakan Docker Compose.
+## Prasyarat
 
-### Prasyarat
+- Linux dengan Podman & `podman compose` (SELinux aktif tetap didukung via flag `:z` dan `userns_mode: keep-id`).
+- Port `8080`, `8081`, `8083`, dan `19092` tersedia.
+- Koneksi internet saat build image `kconnect` (mengunduh plugin Confluent Hub, JDBC driver, dan Gradle build SMT).
 
-- Docker Engine sudah terpasang.
-- Docker Compose plugin sudah tersedia dan bisa dijalankan dengan `docker compose version`.
-- Port `19092`, `8080`, `8081`, dan `8083` tidak sedang dipakai service lain.
-- Koneksi internet tersedia saat build image `kconnect`, karena `Dockerfile` mengunduh dependency tambahan.
+## Persiapan & Menjalankan (Mode PLAINTEXT)
 
-### Persiapan sebelum menjalankan
+```bash
+cd /path/to/CDC/cdc-engine
 
-1. Masuk ke root project ini.
+# 1. Buat network bersama (cukup sekali)
+podman network exists cdc_kafka_net || podman network create cdc_kafka_net
 
+# 2. Pastikan folder upload bersama dari dashboard sudah ada
+mkdir -p ../unem-cdc-dashboard/uploads/connect-secrets
+
+# 3. Salin dan sesuaikan .env (isi KAFKA_ADVERTISED_HOST dengan IP/hostname server)
+cp .env.example .env
+
+# 4. Build dan jalankan semua service
+podman compose up --build -d
+```
+
+## Verifikasi Service
+
+```bash
+podman compose ps
+podman compose logs -f kconnect
+curl -s http://localhost:8083/connectors
+curl -s "http://localhost:8083/connector-plugins?connectorsOnly=false" | grep JsonDebeziumFlatten
+```
+
+Endpoint:
+- Kafka UI: `http://<SERVER_IP>:8080`
+- Schema Registry: `http://<SERVER_IP>:8081`
+- Kafka Connect REST API: `http://<SERVER_IP>:8083`
+- Kafka internal listener: `kafka:9093`
+- Kafka external listener: `<KAFKA_ADVERTISED_HOST>:19092`
+
+## Mengaktifkan SSL / SASL (Opsional, Tahap Berikutnya)
+
+Jika nanti ingin mengaktifkan listener `SASL_PLAINTEXT (9094)`, `SSL (9095)`, dan `SASL_SSL (9096)`:
+
+1. Generate sertifikat dev ke `./secrets`:
    ```bash
-   cd /home/andhika/Python/Data\ Engineering/cdc-engine-lineage
-   ```
-
-
-2. Periksa nilai `KAFKA_ADVERTISED_LISTENERS` di [docker-compose.yml](/home/andhika/Python/Data%20Engineering/cdc-engine-lineage/docker-compose.yml).
-
-   Default dev memakai `EXTERNAL://localhost:19092`. Jika diakses dari server lain, gunakan IP publik atau DNS yang memang mengarah ke host Docker.
-
-3. Untuk simulasi SSL/SASL_SSL, generate secret dev dari repo dashboard:
-
-   ```bash
-   cd /home/andhika/Python/Data\ Engineering/unem-cdc-dashboard
+   cd ../unem-cdc-dashboard
    ./scripts/generate-dev-kafka-certs.sh
    ```
+2. Isi `KAFKA_SASL_JAAS_CONFIG` di `cdc-engine/.env`.
+3. Jalankan dengan file override:
+   ```bash
+   cd ../cdc-engine
+   podman compose -f docker-compose.yml -f docker-compose.ssl.yml up -d
+   ```
 
-   Script ini membuat JKS dan file ConfigProvider `source.properties`/`target.properties` di folder `secrets`. Container Connect me-mount folder ini ke `/kafka/secrets`, jadi path UI harus memakai path container seperti `/kafka/secrets/source.truststore.jks`.
-
-### Menjalankan container
-
-Untuk build image `kconnect` lalu menjalankan semua service di background:
-
-```bash
-docker compose up --build -d
-```
-
-Jika ingin melihat log langsung di terminal tanpa mode background:
-
-```bash
-docker compose up --build
-```
-
-### Verifikasi service
-
-Periksa status container:
-
-```bash
-docker compose ps
-```
-
-Lihat log seluruh service:
-
-```bash
-docker compose logs -f
-```
-
-Endpoint yang tersedia setelah container aktif:
-
-- Kafka UI: `http://localhost:8080`
-- Schema Registry: `http://localhost:8081`
-- Kafka Connect REST API: `http://localhost:8083`
-- Kafka external listener: `localhost:19092`
-- Kafka internal listener: `kafka:9093`
-- Kafka SASL_PLAINTEXT listener: `kafka:9094`
-- Kafka SSL listener: `kafka:9095`
-- Kafka SASL_SSL listener: `kafka:9096`
-
-Kafka Connect dev stack sudah mengaktifkan FileConfigProvider. Reference yang bisa dipakai di connector config:
-
+`FileConfigProvider` sudah aktif secara default di `kconnect`, sehingga config connector bisa memakai referensi seperti:
 ```text
 ${file:/kafka/secrets/source.properties:sasl.jaas.config}
 ${file:/kafka/secrets/source.properties:truststore.password}
-${file:/kafka/secrets/target.properties:sasl.jaas.config}
-${file:/kafka/secrets/target.properties:truststore.password}
 ```
 
-Untuk fitur upload JKS dari UI, Kafka Connect juga me-mount `../unem-cdc-dashboard/uploads/connect-secrets` sebagai `/kafka/secrets/uploads:ro`. Buat directory ini di repo dashboard sebelum recreate stack jika belum ada.
-
-### Menghentikan service
-
-Hentikan dan hapus container:
+## Menghentikan Service
 
 ```bash
-docker compose down
+podman compose down
 ```
-
-Jika ingin sekalian menghapus volume yang dibuat Docker:
-
-```bash
-docker compose down -v
-```
-
-### Troubleshooting singkat
-
-- Jika build `kconnect` gagal, cek koneksi internet karena image ini mengunduh plugin dan JDBC driver saat build.
-- Jika ada error port conflict, ubah mapping port di [docker-compose.yml](/home/andhika/Python/Data%20Engineering/cdc-engine-lineage/docker-compose.yml).

@@ -12,51 +12,36 @@ services:
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:19093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
 
-      # LISTENERS
-      KAFKA_LISTENERS: INTERNAL://:9093,SASL://:9094,SSL://:9095,SASLSSL://:9096,EXTERNAL://:19092,CONTROLLER://:19093
-
-      # 🔥 WAJIB: advertised harus explicit & clean
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9093,SASL://kafka:9094,SSL://kafka:9095,SASLSSL://kafka:9096,EXTERNAL://localhost:19092
-
-      # PROTOCOL
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,SASL:SASL_PLAINTEXT,SSL:SSL,SASLSSL:SASL_SSL,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
-      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
-      KAFKA_LISTENER_NAME_SASL_PLAIN_SASL_JAAS_CONFIG: org.apache.kafka.common.security.plain.PlainLoginModule required username="source-user" password="source-pass" user_source-user="source-pass";
-      KAFKA_LISTENER_NAME_SASLSSL_PLAIN_SASL_JAAS_CONFIG: org.apache.kafka.common.security.plain.PlainLoginModule required username="source-user" password="source-pass" user_source-user="source-pass";
-      KAFKA_SSL_KEYSTORE_FILENAME: source.keystore.jks
-      KAFKA_SSL_KEYSTORE_CREDENTIALS: source.keystore.credentials
-      KAFKA_SSL_KEY_CREDENTIALS: source.key.credentials
-      KAFKA_SSL_TRUSTSTORE_FILENAME: source.truststore.jks
-      KAFKA_SSL_TRUSTSTORE_CREDENTIALS: source.truststore.credentials
-      KAFKA_SSL_CLIENT_AUTH: none
-
-      # INTER BROKER
+      # Default PLAINTEXT listeners (use docker-compose.ssl.yml override for SSL/SASL)
+      KAFKA_LISTENERS: INTERNAL://:9093,EXTERNAL://:19092,CONTROLLER://:19093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9093,EXTERNAL://${KAFKA_ADVERTISED_HOST:-localhost}:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
 
-      # SINGLE NODE
+      # Single-node defaults
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-
-      # OPTIONAL (biar gak aneh-aneh)
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      CLUSTER_ID: test
-
-    volumes:
-      - ./secrets:/etc/kafka/secrets:ro,z
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-test}
 
     networks:
       - knet_main
+    restart: unless-stopped
 
   kconnect:
     build:
       context: .
       dockerfile: Dockerfile
+    container_name: kconnect
+    hostname: kconnect
     userns_mode: keep-id:uid=1001,gid=1001
+    depends_on:
+      - kafka
     ports:
-      - 8083:8083
+      - "8083:8083"
     environment:
-      REST_ADVERTISED_HOST_NAME: connect
+      REST_ADVERTISED_HOST_NAME: kconnect
       BOOTSTRAP_SERVERS: kafka:9093
       REST_PORT: 8083
       GROUP_ID: connect-cluster
@@ -74,13 +59,14 @@ services:
       PLUGIN_PATH: /kafka/connect
     volumes:
       - ./openlineage.yml:/kafka/openlineage.yml:ro,z
-      - ./secrets:/kafka/secrets:ro,z
       - ../unem-cdc-dashboard/uploads/connect-secrets:/kafka/secrets/uploads:ro,z
     networks:
       - knet_main
+    restart: unless-stopped
 
   schema-registry:
     image: confluentinc/cp-schema-registry:8.0.0
+    container_name: schema-registry
     hostname: schema-registry
     ports:
       - "8081:8081"
@@ -91,7 +77,8 @@ services:
       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: "kafka:9093"
     networks:
       - knet_main
-  
+    restart: unless-stopped
+
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     container_name: kafka-ui
@@ -100,17 +87,14 @@ services:
     ports:
       - "8080:8080"
     environment:
-      KAFKA_CLUSTERS_0_NAME: "test"
+      KAFKA_CLUSTERS_0_NAME: ${KAFKA_CLUSTER_NAME:-cdc-local}
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka:9093"
       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: "http://schema-registry:8081"
     networks:
       - knet_main
+    restart: unless-stopped
 
 networks:
   knet_main:
     name: cdc_kafka_net
     external: true
-
-volumes:
-  mssql_data:
-  postgres_data:
