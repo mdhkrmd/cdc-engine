@@ -1,6 +1,6 @@
 services:
   kafka:
-    image: apache/kafka:3.9.0
+    image: docker.io/apache/kafka:3.9.0
     container_name: kafka
     hostname: kafka
     userns_mode: keep-id
@@ -65,7 +65,7 @@ services:
     restart: unless-stopped
 
   schema-registry:
-    image: confluentinc/cp-schema-registry:8.0.0
+    image: docker.io/confluentinc/cp-schema-registry:8.0.0
     container_name: schema-registry
     hostname: schema-registry
     ports:
@@ -80,7 +80,7 @@ services:
     restart: unless-stopped
 
   kafka-ui:
-    image: provectuslabs/kafka-ui:latest
+    image: docker.io/provectuslabs/kafka-ui:latest
     container_name: kafka-ui
     depends_on:
       - kafka

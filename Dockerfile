@@ -5,14 +5,14 @@ ARG CONFLUENT_JDBC_CONNECTOR_VERSION=10.8.4
 ARG JDBC_SINK_VERSION=3.4.1.Final
 ARG CLICKHOUSE_JDBC_VERSION=0.9.7
 
-FROM confluentinc/cp-kafka-connect:${CONFLUENT_VERSION} AS cp
+FROM docker.io/confluentinc/cp-kafka-connect:${CONFLUENT_VERSION} AS cp
 ARG CLICKHOUSE_KAFKA_CONNECT_VERSION
 ARG CONFLUENT_JDBC_CONNECTOR_VERSION
 
 RUN confluent-hub install --no-prompt clickhouse/clickhouse-kafka-connect:v${CLICKHOUSE_KAFKA_CONNECT_VERSION}
 RUN confluent-hub install --no-prompt confluentinc/kafka-connect-jdbc:${CONFLUENT_JDBC_CONNECTOR_VERSION}
 
-FROM gradle:8.11-jdk17 AS json_debezium_flatten_build
+FROM docker.io/gradle:8.11-jdk17 AS json_debezium_flatten_build
 
 WORKDIR /plugin
 
