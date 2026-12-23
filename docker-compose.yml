@@ -8,12 +8,12 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:19093
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@127.0.0.1:19093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
 
       # Default PLAINTEXT listeners (use docker-compose.ssl.yml override for SSL/SASL)
       KAFKA_LISTENERS: INTERNAL://:9093,EXTERNAL://:19092,CONTROLLER://:19093
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9093,EXTERNAL://${KAFKA_ADVERTISED_HOST:-localhost}:19092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://127.0.0.1:9093,EXTERNAL://${KAFKA_ADVERTISED_HOST:-localhost}:19092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
 
@@ -39,8 +39,8 @@ services:
     ports:
       - "8083:8083"
     environment:
-      REST_ADVERTISED_HOST_NAME: kconnect
-      BOOTSTRAP_SERVERS: kafka:9093
+      REST_ADVERTISED_HOST_NAME: ${KAFKA_ADVERTISED_HOST:-localhost}
+      BOOTSTRAP_SERVERS: ${KAFKA_ADVERTISED_HOST:-localhost}:19092
       REST_PORT: 8083
       GROUP_ID: connect-cluster
       CONFIG_STORAGE_TOPIC: connect-configs
@@ -71,8 +71,8 @@ services:
     depends_on:
       - kafka
     environment:
-      SCHEMA_REGISTRY_HOST_NAME: schema-registry
-      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: "kafka:9093"
+      SCHEMA_REGISTRY_HOST_NAME: ${KAFKA_ADVERTISED_HOST:-localhost}
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: "${KAFKA_ADVERTISED_HOST:-localhost}:19092"
     networks:
       - knet_main
     restart: unless-stopped
@@ -86,8 +86,8 @@ services:
       - "${KAFKA_UI_PORT:-8082}:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: ${KAFKA_CLUSTER_NAME:-cdc-local}
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka:9093"
-      KAFKA_CLUSTERS_0_SCHEMAREGISTRY: "http://schema-registry:8081"
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "${KAFKA_ADVERTISED_HOST:-localhost}:19092"
+      KAFKA_CLUSTERS_0_SCHEMAREGISTRY: "http://${KAFKA_ADVERTISED_HOST:-localhost}:${SCHEMA_REGISTRY_PORT:-8084}"
     networks:
       - knet_main
     restart: unless-stopped
